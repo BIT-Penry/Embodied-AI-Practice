@@ -3,16 +3,16 @@
 > **日期**：2026-12-11  
 > **运行环境**：Ubuntu 24.04.1 LTS (Noble Numbat) | VS Code Remote-SSH | Conda `isaaclab` (Python 3.12.16)  
 > **交付物索引**：[主报告](./homework1-2.md) | 源码：[avoid_obstacle.py](./avoid_obstacle.py) | 媒体：`./images/`  
-> **Git 仓库地址**：`[待填充：https://github.com/... 或 https://gitee.com/...]`
+> **Git 仓库地址**：[https://github.com/BIT-Penry/Embodied-AI-Practice](https://github.com/BIT-Penry/Embodied-AI-Practice)
 
 ## 0. 任务清单
 
 | 编号 | 任务类型 | 核心内容 | 状态 |
 | :---: | :--- | :--- | :---: |
 | 1 | 终端优化 | 修改 `~/.bashrc` 配置常用指令 `alias`（别名），并注释说明其执行原理 | 已完成 |
-| 2 | 仿真开发 | 在仿真器中新增 `obstacle_pos` 避障停机逻辑、警告日志与可视化输出 | 待完成 |
-| 3 | 版本控制 | 初始化 Git 仓库，将代码 Commit 并推送至 Gitee / GitHub | 待完成 |
-| 4 | 作业交付 | 整理并提交远程 Git 仓库地址 | 待完成 |
+| 2 | 仿真开发 | 在仿真器中新增 `obstacle_pos` 避障停机逻辑、警告日志与可视化输出 | 已完成 |
+| 3 | 版本控制 | 初始化 Git 仓库，将代码 Commit 并推送至 Gitee / GitHub | 已完成 |
+| 4 | 作业交付 | 整理并提交远程 Git 仓库地址 | 已完成 |
 
 ---
 
@@ -114,17 +114,38 @@ ll && gpu                  # 实测导航与 GPU 监控别名生效
 
 源码路径：[avoid_obstacle.py](./avoid_obstacle.py)
 
-- **状态空间与参数扩展**：
-  - 状态向量：$s_t = (x_t, b_t)$；新增静态障碍物位置参数 `obstacle_pos`（单位 `m`）与安全距离阈值 `safe_dist`（可选）。
-  - 避障触发条件：`[待填充：写明检测条件，例如预测下一步位置或当前距障碍物距离 <= safe_dist，即 x_t >= obstacle_pos - safe_dist 时触发急停。]`
-  - 保护逻辑：检测到障碍物后立即置停止标志并打印警告日志（含当前位置、障碍物位置与本地时间戳），阻止碰撞继续推进。
+- **2D 状态空间与动力学扩展**：
+  - 状态向量：$s_t = (\mathbf{p}_t, b_t)$，其中 $\mathbf{p}_t = [x_t, y_t]^\top \in \mathbb{R}^2$ 为平面坐标（初值 `[0.0, 0.0] m`），$b_t \in [0, 100]$ 为电量（初值 `100.0%`）；新增静态障碍物坐标 `obstacle_pos = [6.0, 0.0] m` 与安全检测半径 `detection_range = 1.0 m`。
+  - 离散仿真步长 $\Delta t = 0.1\text{ s}$（`10 Hz`），带高斯速度噪声的运动学更新：
+    $$\mathbf{p}_{t+1} = \mathbf{p}_t + (\mathbf{v} + \boldsymbol{\epsilon}_t)\Delta t, \quad \boldsymbol{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, 0.1^2 \mathbf{I}_2)$$
+    使用局部随机生成器 `np.random.default_rng(seed=42)` 保证结果可复现。
+  - **因果避障触发条件**：每步在移动前对**当前位姿** $\mathbf{p}_t$ 执行欧氏测距 $d_t = \|\mathbf{p}_t - \mathbf{p}_{\text{obs}}\|_2$；由于安全半径 `1.0 m` 远大于单步位移约 `0.1 m`，当 $d_t \le 1.0\text{ m}$ 时立即拒绝继续推进并触发急停，打印包含仿真时间 `t`、当前坐标、实测距离、电量及 `Asia/Shanghai` 墙钟时间的警告日志（满足真实传感器因果律且日志字段严格对齐）。
 - **可视化方案设计**：
-  - `[待填充：说明你采用的可视化方式，例如终端实时 1D 轨道字符渲染 / matplotlib 位移-电量-障碍物位置图，并简述实现逻辑。]`
+  - 针对无头 Linux 远程服务器显式启用无图形界面后端 `matplotlib.use("Agg")`，在仿真结束后调用 `plot_simulation()` 自动输出 `1×2` 双子图至 `./images/t2_avoid_obstacle.png`：
+    - **左子图**：2D 平面带噪轨迹折线、起点（绿点）、急停点（橙星）、障碍物（红叉）及半径 `1.0 m` 的红色虚线警戒圆（设置 `set_aspect("equal", adjustable="datalim")` 防止圆形畸变）。
+    - **右子图**：距障碍物距离 $d(t)$ 曲线与安全阈值红虚线，并通过 `twinx()` 在右纵轴叠加电量变化曲线 $b(t)$。
 
 关键核心代码（节选自 [avoid_obstacle.py](./avoid_obstacle.py)）：
 
 ```python
-# [待填充：贴入避障判断与可视化输出的核心代码片段]
+def move_forward(
+    cur_pos: np.ndarray,
+    velocity: np.ndarray,
+    dt: float,
+    rng: np.random.Generator,
+    noise_std: float = 0.1,
+) -> np.ndarray:
+    velocity_noise = rng.normal(0.0, noise_std, size=cur_pos.shape)
+    return cur_pos + (velocity + velocity_noise) * dt
+
+
+def detect_obstacle(
+    cur_pos: np.ndarray,
+    obstacle_pos: np.ndarray,
+    detection_range: float,
+) -> tuple[bool, float]:
+    distance = float(np.linalg.norm(cur_pos - obstacle_pos))
+    return distance <= detection_range, distance
 ```
 
 ### 2.3 运行与结果验证
@@ -135,17 +156,19 @@ ll && gpu                  # 实测导航与 GPU 监控别名生效
 python ./avoid_obstacle.py
 ```
 
-实测结论：`[待填充：记录起始位置、obstacle_pos 设定值、触发避障停机的步数/位置及警告日志表现。]`
+实测结论：机器人从 `(0.0, 0.0) m` 以名义速度 `(1.0, 0.0) m/s`、`10 Hz` 出发逼近位于 `(6.0, 0.0) m` 的障碍物；在 `t = 5.0 s` 时位于 `(4.98, -0.03) m`（`Dist = 1.02 m`），下一步 `t = 5.1 s` 到达 `(5.08, -0.02) m`（`Dist = 0.92 m <= 1.00 m`，剩余电量 `94.9%`）时精准触发 `WARNING: Obstacle detected!` 并执行急停，同时成功导出 2D 轨迹与曲线图。
 
-- **动态演示**（可选，若录制运行过程，统一转 `1100px` / `10 fps` / `2×` GIF）：
+- **动态运行日志（1.2× 倍速 GIF）**：
 
-  <!-- 可选：./images/t2_avoid_obstacle.gif -->
   ![避障仿真动态演示](./images/t2_avoid_obstacle.gif)
 
-- **终态静态截图 / 可视化结果图**：
+- **终态终端日志截图（兼顾 PDF/离线审阅）**：
 
-  <!-- 完成后将截图或导出的图表保存为 ./images/t2_avoid_obstacle.png -->
-  ![避障仿真日志与可视化结果](./images/t2_avoid_obstacle.png)
+  ![避障仿真终端日志](./images/t2_avoid_obstacle_log.png)
+
+- **2D 轨迹与安全边界可视化图**：
+
+  ![避障仿真轨迹与距离电量曲线](./images/t2_avoid_obstacle.png)
 
 ---
 
@@ -153,19 +176,23 @@ python ./avoid_obstacle.py
 
 ### 3.1 任务目标
 
-初始化本地 Git 仓库，配置合理的 `.gitignore` 规则，完成规范的 `add` / `commit` 提交，并将作业仓库推送至 Gitee / GitHub。
+以 `homework/` 为仓库根目录初始化本地 Git 仓库，配置 `.gitignore` 过滤缓存与原始大体积视频，通过 SSH 密钥安全认证并完成规范的 `add` / `commit` / `push` 推送至 GitHub。
 
 ### 3.2 核心原理与实现
+
+- **仓库根与 `.gitignore` 策略**：以 `homework/` 为根统一管理 `TEMPLATE.md`、`homework1-1/`、`homework1-2/` 及后续作业；在首次 `git add` 前编写 [`.gitignore`](../.gitignore)，拦截 `__pycache__/`、`*.py[cod]`、`.ruff_cache/`、`.vscode/`、`videos/`、`*.mp4`、`*.mov` 与权重文件，确保不将 23 MB 原始录屏或本地绝对路径配置写入提交历史。
+- **鉴权与隐私保护**：使用 `ed25519` SSH 密钥对免密认证 GitHub（`remote` URL 不含明文 Token），提交作者配置 GitHub 隐私邮箱 `166533344+BIT-Penry@users.noreply.github.com`。
 
 关键命令清单：
 
 | 序号 | 执行命令 | 操作说明 |
 | :---: | :--- | :--- |
-| 1 | `git init` | 初始化本地 Git 仓库 |
-| 2 | `git status` / `.gitignore` | 检查跟踪状态，忽略 `__pycache__/`、`.vscode/`、大体积视频等产物 |
-| 3 | `git add .` & `git commit -m "..."` | 暂存并提交本次作业代码与报告 |
-| 4 | `git remote add origin <repo_url>` | 关联 Gitee / GitHub 远程仓库 |
-| 5 | `git push -u origin main` | 推送主分支至远程仓库并建立上游追踪 |
+| 1 | `ssh-keygen -t ed25519` & `ssh -T git@github.com` | 生成并绑定 SSH 公钥，验证 GitHub 认证连通 |
+| 2 | `git init -b main` | 初始化本地 Git 仓库并将主分支命名为 `main` |
+| 3 | 编写 `.gitignore` & `git status` | 过滤缓存与 `videos/*.mp4`，核对待提交文件列表干净 |
+| 4 | `git add .` & `git commit -m "feat: ..."` | 暂存并完成首次规范提交 |
+| 5 | `git remote add origin git@github.com:BIT-Penry/Embodied-AI-Practice.git` | 通过 SSH 关联远程 GitHub 仓库 |
+| 6 | `git push -u origin main` | 推送 `main` 分支至远程并建立上游追踪 |
 
 ### 3.3 运行与结果验证
 
@@ -176,17 +203,28 @@ git log --oneline -n 5
 git remote -v
 ```
 
-实测结论：`[待填充：记录 commit hash、推送分支及远程仓库访问确认结果。]`
+实测结论：SSH 认证返回 `Hi BIT-Penry! You've successfully authenticated`，首次提交生成 commit `bbde347`（`feat: initialize homework repo with homework1-1 and homework1-2`），成功推送 23 个对象至 `origin/main`（`git@github.com:BIT-Penry/Embodied-AI-Practice.git`）；GitHub 网页端可见完整目录结构且无多余视频/缓存文件。
 
-- **推送与远程仓库截图**：
+- **SSH 验证与 `git init` 过程（1.5× 倍速 GIF）**：
 
-  <!-- 完成后将截图保存为 ./images/t3_git_push.png -->
-  ![Git 提交日志与远程仓库验证](./images/t3_git_push.png)
+  ![SSH 认证与 Git 初始化演示](./images/t3_git_init.gif)
+
+- **提交、关联远程与推送过程（4× 倍速 GIF）**：
+
+  ![Git 提交与推送至 GitHub 演示](./images/t3_git_push.gif)
+
+- **推送终端终态截图（静态保底）**：
+
+  ![Git 推送终端日志截图](./images/t3_git_push_terminal.png)
+
+- **GitHub 远程仓库页面验证截图**：
+
+  ![GitHub 远程仓库首页截图](./images/t3_github_repo.png)
 
 ---
 
 ## 4. 交付信息
 
-- **远程仓库平台**：`[待填充：GitHub / Gitee]`
-- **提交仓库地址**：`[待填充：https://...]`
-- **提交分支与最新 Commit**：`[待填充：main / <commit_hash>]`
+- **远程仓库平台**：GitHub
+- **提交仓库地址**：[https://github.com/BIT-Penry/Embodied-AI-Practice](https://github.com/BIT-Penry/Embodied-AI-Practice)
+- **提交分支与初始 Commit**：`main` / `bbde347`（后续增量提交用于归档最终报告与推送验证截图）

@@ -1,0 +1,18 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+.ruff_cache/
+
+# IDE 本地配置
+.vscode/
+
+# 原始大体积录屏
+videos/
+*.mp4
+*.mov
+
+# 常见系统垃圾与大权重
+.DS_Store
+*.pt
+*.pth
+*.ckpt

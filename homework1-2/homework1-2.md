@@ -227,4 +227,4 @@ git remote -v
 
 - **远程仓库平台**：GitHub
 - **提交仓库地址**：[https://github.com/BIT-Penry/Embodied-AI-Practice](https://github.com/BIT-Penry/Embodied-AI-Practice)
-- **提交分支与初始 Commit**：`main` / `bbde347`（后续增量提交用于归档最终报告与推送验证截图）
+- **提交分支与初始 Commit**：`main` / `bbde347`

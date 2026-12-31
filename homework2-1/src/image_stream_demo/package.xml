@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>image_stream_demo</name>
+  <version>0.1.0</version>
+  <description>Publish a calibration image and visualize Canny edges and delivery timing.</description>
+  <maintainer email="maintainer@example.invalid">Image Stream Demo</maintainer>
+  <license>Unspecified</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>cv_bridge</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

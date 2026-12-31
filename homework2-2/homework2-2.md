@@ -188,3 +188,12 @@ git ls-remote --heads origin
 ```
 
 核验时将本地 HEAD 与远端 `refs/heads/main` 对照，并检查工作区是否干净。
+
+### 3.1 首次推送核验记录
+
+2026-12-31，执行 `git log -n 2 --oneline` 可定位两项交付。
+
+- [8e02fd25c28fd1d56b755429c19142ec8d80f16e](https://github.com/BIT-Penry/Embodied-AI-Practice/commit/8e02fd25c28fd1d56b755429c19142ec8d80f16e) 提交 Homework 2-1 的图像节点、截图、报告、PDF 与 ZIP。
+- [ee2339202cc2ef9241f4313c2b0d60c7b8725a04](https://github.com/BIT-Penry/Embodied-AI-Practice/commit/ee2339202cc2ef9241f4313c2b0d60c7b8725a04) 提交 Homework 2-2 的控制器、原始轨迹、分析脚本、对比图与报告。
+
+首次 `git push origin main` 成功，回执为 `cba2bf7..ee23392  main -> main`。当时 `git ls-remote --heads origin main` 返回的完整哈希与第二项提交一致，工作区干净。本节作为后续文档提交单独记录，最新提交以仓库分支为准。

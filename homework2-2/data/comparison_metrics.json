@@ -1,0 +1,48 @@
+{
+  "open_loop": {
+    "start_pose": [
+      5.544444561004639,
+      5.544444561004639,
+      0.0
+    ],
+    "end_pose": [
+      5.544444561004639,
+      5.544444561004639,
+      1.4359208044822935e-08
+    ],
+    "closure_pos_err_m": 0.0,
+    "final_heading_err_rad": 1.4359208044822935e-08,
+    "final_heading_err_deg": 8.227220181186528e-07,
+    "cross_track_rmse_m": 0.016621855499268617,
+    "cross_track_max_m": 0.03769826889038086,
+    "waypoint_err_mean_m": 0.018849626103872065,
+    "waypoint_err_max_m": 0.03769901378916503,
+    "lap1_closure_err_m": 0.0,
+    "lap2_closure_err_m": 0.0,
+    "duration_s": 24.000069173,
+    "num_samples": 1501
+  },
+  "closed_loop": {
+    "start_pose": [
+      5.544444561004639,
+      5.544444561004639,
+      0.0
+    ],
+    "end_pose": [
+      5.544152736663818,
+      5.5692853927612305,
+      -0.012036183848977089
+    ],
+    "closure_pos_err_m": 0.02484254583985294,
+    "final_heading_err_rad": 0.012036183848977089,
+    "final_heading_err_deg": 0.6896225359899139,
+    "cross_track_rmse_m": 0.006352653027946473,
+    "cross_track_max_m": 0.02203512191772461,
+    "waypoint_err_mean_m": 0.024171809600908173,
+    "waypoint_err_max_m": 0.02484254583985294,
+    "lap1_closure_err_m": 0.024657224815775366,
+    "lap2_closure_err_m": 0.02484254583985294,
+    "duration_s": 30.847728395999997,
+    "num_samples": 1929
+  }
+}

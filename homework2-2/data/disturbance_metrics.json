@@ -1,0 +1,50 @@
+{
+  "open_loop": {
+    "start_pose": [
+      5.544444561004639,
+      5.544444561004639,
+      0.0
+    ],
+    "end_pose": [
+      6.343632698059082,
+      4.746390342712402,
+      0.44999998807907104
+    ],
+    "closure_pos_err_m": 1.1294211852726086,
+    "final_heading_err_rad": 0.44999998807907104,
+    "final_heading_err_deg": 25.78310009786813,
+    "cross_track_rmse_m": 0.37333380961360746,
+    "cross_track_max_m": 0.7980542182922363,
+    "waypoint_err_mean_m": 0.8667256381611306,
+    "waypoint_err_max_m": 1.1789850018429286,
+    "lap1_closure_err_m": 1.1294211852726086,
+    "lap2_closure_err_m": 1.1294211852726086,
+    "duration_s": 23.999993806,
+    "num_samples": 1501,
+    "jump_sample_s": 4.015808293
+  },
+  "closed_loop": {
+    "start_pose": [
+      5.544444561004639,
+      5.544444561004639,
+      0.0
+    ],
+    "end_pose": [
+      5.544187545776367,
+      5.569282531738281,
+      -0.013222064822912216
+    ],
+    "closure_pos_err_m": 0.02483930045296865,
+    "final_heading_err_rad": 0.013222064822912218,
+    "final_heading_err_deg": 0.7575685108012603,
+    "cross_track_rmse_m": 0.034299515943728286,
+    "cross_track_max_m": 0.1894822120666504,
+    "waypoint_err_mean_m": 0.024423380892053176,
+    "waypoint_err_max_m": 0.02483930045296865,
+    "lap1_closure_err_m": 0.024835535764147914,
+    "lap2_closure_err_m": 0.02483930045296865,
+    "duration_s": 31.151839024,
+    "num_samples": 1948,
+    "jump_sample_s": 4.01642392
+  }
+}

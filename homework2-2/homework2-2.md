@@ -18,15 +18,27 @@
 
 ## 1. 开环轨迹控制
 
+两段方形轨迹动图为控制器重新运行时的窗口实录。量化结果与扰动回放均使用原始 CSV。
+
 ### 1.1 任务目标与运动学
 
-海龟从重置位姿出发，逆时针走两圈边长 3.0 m 的正方形，并在最后一次左转后停车。令 $v$ 为沿机体前向的线速度，$\omega$ 为角速度。将前向速度投影到世界坐标系，得到独轮车模型
+海龟从重置位姿出发，逆时针走两圈边长 3.0 m 的正方形，并在最后一次左转后停车。令 $v$ 为沿机体前向的线速度， $\omega$ 为角速度。将前向速度投影到世界坐标系，得到独轮车模型
 
 $$
 \dot{x}=v\cos\theta,\qquad \dot{y}=v\sin\theta,\qquad \dot{\theta}=\omega.
 $$
 
-直行时 $v=1.5\ \mathrm{m/s}$、$\omega=0$，故 $t_{\mathrm{line}}=L/v=2.0\ \mathrm{s}$。原地左转时 $v=0$、$\omega=\pi/2\ \mathrm{rad/s}$，故 $t_{\mathrm{turn}}=(\pi/2)/\omega=1.0\ \mathrm{s}$。两圈共 8 组直行和转向，总时长为 24.0 s。
+直行与原地左转分别使用以下速度和持续时间。
+
+$$
+v=1.5\ \mathrm{m/s},\qquad \omega=0,\qquad t_{\mathrm{line}}=\frac{L}{v}=2.0\ \mathrm{s}.
+$$
+
+$$
+v=0,\qquad \omega=\frac{\pi}{2}\ \mathrm{rad/s},\qquad t_{\mathrm{turn}}=\frac{\pi/2}{\omega}=1.0\ \mathrm{s}.
+$$
+
+两圈共 8 组直行和转向，总时长为 24.0 s。
 
 ### 1.2 核心实现
 
@@ -70,7 +82,11 @@ ros2 node info /open_loop_trajectory
 
 实测 `Subscribers` 为空，`Publishers` 包含 `/turtle1/cmd_vel`。读取位姿的是独立记录器，控制器没有接收测量值。两圈在 24.000 s 完成，停止后位置与起点相同。
 
-![图 1　开环第二圈的八个运动阶段与终态位姿](./images/t1_open_loop_turtlesim.png)
+**窗口实录**（4× 播放，10 fps）
+
+![开环控制两圈方形轨迹](./images/t1_open_loop_turtlesim.gif)
+
+![图 1 开环第二圈的八个运动阶段与终态位姿](./images/t1_open_loop_turtlesim.png)
 
 ---
 
@@ -78,27 +94,57 @@ ros2 node info /open_loop_trajectory
 
 ### 2.1 参考航点与反馈律
 
-[闭环节点](./src/turtle_traj_control/turtle_traj_control/closed_loop_trajectory.py)订阅 `/turtle1/pose`。从第一帧读取 $(x_0,y_0,\theta_0)$，依次跟踪 $(x_0+3,y_0)$、$(x_0+3,y_0+3)$、$(x_0,y_0+3)$、$(x_0,y_0)$，重复两轮。重置后两种控制器都从 $(5.544444561004639,5.544444561004639,0)$ 出发。
+[闭环节点](./src/turtle_traj_control/turtle_traj_control/closed_loop_trajectory.py)订阅 `/turtle1/pose`。从第一帧读取初始位姿。重置后两种控制器的起始位姿相同。
 
-每 0.05 s 计算目标相对位移 $(d_x,d_y)$。令 $\alpha=\operatorname{atan2}(d_y,d_x)-\theta$，用正弦和余弦将角差折回 $[-\pi,\pi]$，避免跨越角度边界时沿长弧旋转。
+$$
+(x_0,y_0,\theta_0)=(5.544444561004639,5.544444561004639,0).
+$$
+
+每圈依次跟踪以下四个航点，重复两轮。
+
+$$
+(x_0+3,y_0)\ \rightarrow\ (x_0+3,y_0+3)\ \rightarrow\ (x_0,y_0+3)\ \rightarrow\ (x_0,y_0).
+$$
+
+每 0.05 s 计算目标相对位移及目标方位与当前航向之差。用正弦和余弦将角差折回 $[-\pi,\pi]$ 区间，避免跨越角度边界时沿长弧旋转。
+
+$$
+\alpha=\mathrm{atan2}(d_y,d_x)-\theta.
+$$
 
 $$
 e_d=\sqrt{d_x^2+d_y^2},\qquad
-e_\theta=\operatorname{atan2}(\sin\alpha,\cos\alpha).
+e_\theta=\mathrm{atan2}(\sin\alpha,\cos\alpha).
 $$
 
-角速度为 $\omega=\operatorname{clip}(4e_\theta,-2,2)$。偏航过大时原地对准，其他情况下按目标在前向的投影调节速度。
+角速度按航向误差比例调节，并限制在允许范围内。
+
+$$
+\omega=\mathrm{clip}(4e_\theta,-2,2).
+$$
+
+偏航过大时原地对准，其他情况下按目标在前向的投影调节速度。
 
 $$
 v=\begin{cases}
 0,& |e_\theta|>0.10\ \mathrm{rad},\\
-\operatorname{clip}(1.8e_d\cos e_\theta,0.12,1.8),& |e_\theta|\leq0.10\ \mathrm{rad}.
+\mathrm{clip}(1.8e_d\cos e_\theta,0.12,1.8),& |e_\theta|\leq0.10\ \mathrm{rad}.
 \end{cases}
 $$
 
-当 $e_d<0.025\ \mathrm{m}$ 时切换航点。最后一个航点到达后保持线速度为零，沿用角速度反馈恢复初始航向，直至 $|\operatorname{wrap}(\theta_0-\theta)|<0.015\ \mathrm{rad}$。复现实验时重新重置并启动新记录器，改为运行 `ros2 run turtle_traj_control closed_loop_trajectory`。
+当 $e_d<0.025\ \mathrm{m}$ 时切换航点。最后一个航点到达后保持线速度为零，沿用角速度反馈恢复初始航向，满足以下条件后停车。
 
-![图 2　闭环的八次航点到达记录与最终航向](./images/t2_closed_loop_turtlesim.png)
+$$
+\left|\mathrm{wrap}(\theta_0-\theta)\right|<0.015\ \mathrm{rad}.
+$$
+
+复现实验时重新重置并启动新记录器，改为运行 `ros2 run turtle_traj_control closed_loop_trajectory`。
+
+**窗口实录**（4× 播放，10 fps）
+
+![闭环跟踪八个航点并恢复初始航向](./images/t2_closed_loop_turtlesim.gif)
+
+![图 2 闭环的八次航点到达记录与最终航向](./images/t2_closed_loop_turtlesim.png)
 
 ### 2.2 独立测量与误差定义
 
@@ -107,7 +153,7 @@ $$
 [分析脚本](./src/analyze_open_vs_closed.py)将各位置 $p_i$ 投影到四条有限参考边，取到最近线段的欧氏距离。线段外的投影截断到端点，避免把越过角点的运动误判为沿边运动。
 
 $$
-e_{\perp,i}=\min_{j=1,\ldots,4}\operatorname{dist}(p_i,S_j),\qquad
+e_{\perp,i}=\min_{j=1,\ldots,4}\mathrm{dist}(p_i,S_j),\qquad
 \mathrm{RMSE}_{\perp}=\sqrt{\frac{1}{N}\sum_{i=1}^N e_{\perp,i}^2}.
 $$
 
@@ -131,7 +177,7 @@ $$
 | 运动时长 (s) | **24.000069** | 30.847728 |
 | 有效样本数 | 1501 | 1929 |
 
-![图 3　两圈轨迹、起点局部放大、横向误差和终态比较](./images/t2_open_vs_closed_comparison.png)
+![图 3 两圈轨迹、起点局部放大、横向误差和终态比较](./images/t2_open_vs_closed_comparison.png)
 
 闭环将横向 RMSE 降低 **61.78%**。开环两圈都回到了原点，但两次经过左上角时，横坐标相对起点均约为 −0.03770 m。相对边的位移在本次对称时序中抵消，所以终点误差为零仍可伴随明显的沿途偏差。仅看终点会漏掉这部分误差。
 
@@ -139,7 +185,7 @@ $$
 
 ### 2.4 同一时刻的外部扰动
 
-两组均保留原控制器和两圈协议。独立计时程序以记录器首次观测到非零速度指令为时间原点，提前完成服务发现，将以下命令的实际请求安排在 $t=4.0\ \mathrm{s}$，每组仅调用一次。
+两组均保留原控制器和两圈协议。独立计时程序以记录器首次观测到非零速度指令为时间原点，提前完成服务发现，将以下命令的实际请求安排在 $t=4.0\ \mathrm{s}$ 时刻，每组仅调用一次。
 
 ```bash
 ros2 service call /turtle1/teleport_relative turtlesim/srv/TeleportRelative \
@@ -164,7 +210,11 @@ ros2 service call /turtle1/teleport_relative turtlesim/srv/TeleportRelative \
 | 运动时长 (s) | **23.999994** | 31.151839 |
 | 有效样本数 | 1501 | 1948 |
 
-![图 4　施扰后开环轨迹持续偏移，闭环重新贴近参考边](./images/t2_disturbance_rejection.png)
+**实测数据回放**（4× 播放，10 fps）　两组按同一时间轴推进，箭头指示航向，方块表示该组已结束。
+
+![扰动前后的轨迹与横向误差同步回放](./images/t2_disturbance_rejection.gif)
+
+![图 4 施扰后开环轨迹持续偏移，闭环重新贴近参考边](./images/t2_disturbance_rejection.png)
 
 开环继续执行原时间表，方向偏移一直保留到结束。第二圈回到偏移后的同一位置，两圈闭合误差均为 1.129421 m。曲线短暂接近零，是因为偏移轨迹穿过了参考边。闭环根据新位姿重新计算指向当前航点的方向，从 5.936 s 起，横向误差始终低于 0.025 m，最终位置误差为 0.024839 m。
 

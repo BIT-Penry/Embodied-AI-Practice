@@ -48,21 +48,34 @@ ros2 daemon status
 [1798724534.784567871] [listener]: I heard: [Hello World: 3]
 ```
 
-![图 1　环境变量、节点发现及同编号消息的发布和接收](./images/t1_ros2_env.png)
+![图 1 环境变量、节点发现及同编号消息的发布和接收](./images/t1_ros2_env.png)
 
 ---
 
 ## 2. Turtlesim 例程
 
+以下动图为同一实验配置的补充实录。原始位姿和图像收发统计以静态截图及对应日志为准。
+
 ### 2.1 键盘控制
 
 在独立终端运行 `ros2 run turtlesim turtlesim_node` 和 `ros2 run turtlesim turtle_teleop_key`。通过伪终端向后者依次发送 ↑、←、↑、←、↑、→、↑、→、↑ 的按键序列。向前运动和原地转向交替，形成折线。
 
-![图 2　键盘控制轨迹与停止后的位姿](./images/t2_turtle_teleop.png)
+**窗口实录**（2× 播放，10 fps）
+
+![键盘控制折线](./images/t2_turtle_teleop.gif)
+
+![图 2 键盘控制轨迹与停止后的位姿](./images/t2_turtle_teleop.png)
 
 ### 2.2 命令行发布速度
 
-停止键盘节点并重置画布。ROS 2 的 `ros2 topic pub` 对应 ROS 1 的 `rostopic pub`。以 1 Hz 重复发送恒定速度指令，线速度 $v=2.0\ \mathrm{m/s}$，角速度 $\omega=1.8\ \mathrm{rad/s}$。理想圆半径 $r=v/\omega\approx1.111\ \mathrm{m}$，周期 $T=2\pi/\omega\approx3.491\ \mathrm{s}$。发布频率与转圈频率含义不同。
+停止键盘节点并重置画布。ROS 2 的 `ros2 topic pub` 对应 ROS 1 的 `rostopic pub`。以 1 Hz 重复发送恒定速度指令，线速度为 2.0 m/s，角速度为 1.8 rad/s。由速度可得理想圆半径和周期。
+
+$$
+r=\frac{v}{\omega}\approx1.111\ \mathrm{m},\qquad
+T=\frac{2\pi}{\omega}\approx3.491\ \mathrm{s}.
+$$
+
+发布频率与转圈频率含义不同。
 
 ```bash
 ros2 service call /reset std_srvs/srv/Empty {}
@@ -70,7 +83,11 @@ ros2 topic pub --rate 1 /turtle1/cmd_vel geometry_msgs/msg/Twist \
   "{linear: {x: 2.0, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 1.8}}"
 ```
 
-![图 3　恒速圆轨迹与运动中的一次位姿采样](./images/t2_turtle_topic_pub.png)
+**窗口实录**（2× 播放，10 fps）
+
+![发布速度指令画圆](./images/t2_turtle_topic_pub.gif)
+
+![图 3 恒速圆轨迹与运动中的一次位姿采样](./images/t2_turtle_topic_pub.png)
 
 ### 2.3 运行与结果验证
 
@@ -96,7 +113,7 @@ ros2 topic pub --rate 1 /turtle1/cmd_vel geometry_msgs/msg/Twist \
 
 两路实测图像均为 640 × 480，编码 `bgr8`，坐标系 `camera_optical_frame`，每行 1,920 字节，每帧像素数据 921,600 字节。发布周期 0.1 s，对应 10 Hz。处理结果沿用原始消息头，便于按时间戳关联。图中虚线表示发现和匹配，实线表示数据流。
 
-![图 4　ROS 2 视觉链路及两代 ROS 发现机制](./images/t3_ros2_vision_pipeline.png)
+![图 4 ROS 2 视觉链路及两代 ROS 发现机制](./images/t3_ros2_vision_pipeline.png)
 
 ### 3.2 核心实现与复现
 
@@ -134,9 +151,19 @@ rqt_graph
 
 ### 3.3 运行与结果验证
 
-订阅端每 10 帧输出一次统计。帧率用最近最多 21 个到达时刻计算，$f=(n-1)/(t_n-t_1)$。延迟从发布端生成 ROS 时间戳算至订阅回调入口，包含部分制帧、转换和传输时间，不含后续边缘处理、窗口刷新及 VNC 显示时间。
+订阅端每 10 帧输出一次统计。帧率用最近最多 21 个到达时刻计算。
 
-![图 5　订阅端实时图像、Canny 局部预览与收发日志](./images/t3_image_pubsub.png)
+$$
+f=\frac{n-1}{t_n-t_1}.
+$$
+
+延迟从发布端生成 ROS 时间戳算至订阅回调入口，包含部分制帧、转换和传输时间，不含后续边缘处理、窗口刷新及 VNC 显示时间。
+
+**窗口实录**（2× 播放，10 fps）
+
+![实时图像、边缘预览与接收统计](./images/t3_image_pubsub.gif)
+
+![图 5 订阅端实时图像、Canny 局部预览与收发日志](./images/t3_image_pubsub.png)
 
 | 观测范围 | 统计条数 | 平均帧率 (Hz) | 平均延迟 (ms) | 低于 10 ms |
 |---|---:|---:|---:|---:|
@@ -147,11 +174,11 @@ rqt_graph
 
 在 rqt_graph 选择 Nodes/Topics (all)，取消隐藏末端话题。计算图完整显示了两个节点和两路话题。`ros2 node list` 同时列出工具节点 `/rqt_gui_py_node_515105`，`ros2 topic list` 还列出 `/parameter_events` 与 `/rosout`。退出后 `ros2 node list --no-daemon` 返回空列表。
 
-![图 6　发布节点、原始图像话题、订阅节点及处理结果话题](./images/t3_rqt_graph.png)
+![图 6 发布节点、原始图像话题、订阅节点及处理结果话题](./images/t3_rqt_graph.png)
 
 ---
 
 ## 4. 交付打包
 
 - [PDF 报告](./homework2-1.pdf)共 6 页，依次展示实验概览、环境与发现、两种海龟控制、视觉架构、实时图像与计算图、代码与测量结果。
-- [ZIP 压缩包](./homework2-1.zip)以 homework2-1 为根目录，包含 PDF、Markdown、[6 张 PNG](./images/)及 [7 个 ROS 2 包文件](./src/image_stream_demo/)，合计 15 个文件。解压后保留目录结构即可离线阅读报告和查看源码。
+- [ZIP 压缩包](./homework2-1.zip)以 homework2-1 为根目录，包含 PDF、Markdown、[6 张 PNG 和 3 段 GIF](./images/)及 [7 个 ROS 2 包文件](./src/image_stream_demo/)，合计 18 个文件。解压后保留目录结构即可离线阅读报告和查看源码。
